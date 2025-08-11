@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>شبیه‌ساز زنده درخت پسوندی</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap" rel="stylesheet">
+    <script type="text/javascript" src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <style>
+        :root {
+            --bg-dark: #121212; --surface-color: #1E1E1E; --primary-color: #bb86fc; --secondary-color: #03dac6;
+            --text-primary: #e0e0e0; --text-secondary: #a0a0a0; --border-color: rgba(255, 255, 255, 0.1);
+            --decision-bg: rgba(3, 218, 198, 0.1); --action-bg: rgba(187, 134, 252, 0.1);
+        }
+        * { box-sizing: border-box; }
+        body, html { font-family: 'Vazirmatn', sans-serif; margin: 0; background: var(--bg-dark); color: var(--text-primary); height: 100vh; overflow: hidden; }
+        .simulator-layout { display: flex; height: 100vh; }
+
+        /* پنل سمت راست: راهنما و کنترل‌ها */
+        .control-panel { width: 480px; background: var(--surface-color); padding: 20px; display: flex; flex-direction: column; border-left: 1px solid var(--border-color); }
+        .control-panel h2 { text-align: center; margin-top: 0; color: white; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; }
+        #steps-list { list-style: none; padding: 0; margin: 0; overflow-y: auto; flex-grow: 1; }
+        .step-item { padding: 15px; border-radius: 8px; cursor: pointer; border-bottom: 1px solid var(--border-color); transition: background-color 0.2s; }
+        .step-item.is-decision { border-left: 4px solid var(--secondary-color); }
+        .step-item:hover { background-color: rgba(255,255,255,0.05); }
+        .step-item.active { background-color: var(--primary-color); color: black; font-weight: bold; }
+        .step-item .title { font-weight: bold; font-size: 1.1rem; }
+        .step-item .description { font-size: 0.95rem; color: var(--text-secondary); }
+        .step-item.active .description { color: #333; }
+
+        /* پنل سمت چپ: نمایش بصری */
+        .visual-panel { flex-grow: 1; display: flex; flex-direction: column; }
+        #tree-container { width: 100%; height: calc(100% - 70px); background: var(--bg-dark); }
+        .status-bar { height: 70px; background: var(--surface-color); border-top: 1px solid var(--border-color); display: flex; justify-content: space-around; align-items: center; padding: 10px; font-size: 1rem; }
+        .status-item { text-align: center; }
+        .status-item span { display: block; font-weight: bold; color: var(--secondary-color); font-size: 1.2rem; }
+
+        /* صفحه ورودی اولیه */
+        #input-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(18, 18, 18, 0.98); backdrop-filter: blur(5px); z-index: 100; display: flex; justify-content: center; align-items: center; transition: opacity 0.5s; }
+    </style>
+</head>
+<body>
+    <div class="simulator-layout">
+        <div class="control-panel">
+            <h2>مراحل الگوریتم</h2>
+            <ul id="steps-list"></ul>
+        </div>
+        <div class="visual-panel">
+            <div id="tree-container"></div>
+            <div class="status-bar">
+                <div class="status-item">فاز <span id="state-phase">-</span></div>
+                <div class="status-item">Remainder <span id="state-remainder">-</span></div>
+                <div class="status-item">Active Node <span id="state-active-node">-</span></div>
+                <div class="status-item">Active Edge <span id="state-active-edge">-</span></div>
+                <div class="status-item">Active Length <span id="state-active-length">-</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="input-overlay">
+        <form id="st-form" style="text-align: center;">
+            <h1 style="color:white; font-size: 3rem;">شبیه‌ساز پیشرفته درخت پسوندی</h1>
+            <input type="text" id="text-input" value="abcabxabcd$" required style="font-size: 1.5rem; padding: 15px; width: 450px; border-radius: 8px; border: 2px solid var(--border-color); background: var(--surface-color); color: var(--text-primary); text-align:center;">
+            <br><br>
+            <button type="submit" id="submit-btn" style="font-size: 1.5rem; padding: 15px 30px; border-radius: 8px; border: none; background: var(--primary-color); color: black; font-weight: bold; cursor: pointer;">شروع تحلیل</button>
+        </form>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const form = document.getElementById('st-form');
+        const inputOverlay = document.getElementById('input-overlay');
+        const stepsList = document.getElementById('steps-list');
+        const stateElements = { /* ... */ }; // State elements defined as before
+
+        let steps = [];
+        let network, nodes, edges;
+
+        function initializeNetwork() {
+            nodes = new vis.DataSet(); edges = new vis.DataSet();
+            const container = document.getElementById('tree-container');
+            const data = { nodes, edges };
+            const options = {
+                layout: { hierarchical: { direction: 'UD', sortMethod: 'directed', levelSeparation: 150, nodeSpacing: 150 } },
+                edges: { font: { align: 'top', color: 'white', size: 18, strokeWidth: 4, strokeColor: '#121212' }, color: { color: '#888', highlight: 'var(--primary-color)' }, smooth: true, arrows: 'to' },
+                nodes: { shape: 'box', color: { background: 'var(--secondary-color)', border: '#03dac6' }, font: { color: '#000', size: 18 }, borderWidth: 2, shapeProperties: { borderRadius: 5 } },
+                physics: false, interaction: { zoomView: true, dragView: true }
+            };
+            network = new vis.Network(container, data, options);
+        }
+
+        function renderStep(index) {
+            if (index < 0 || index >= steps.length) return;
+            const step = steps[index];
+            
+            // آپدیت نوار وضعیت
+            const s = step.state_info;
+            Object.keys(stateElements).forEach(key => stateElements[key].textContent = s[key] !== null ? s[key] : '-');
+            
+            // آپدیت درخت
+            const snapshot = step.tree_snapshot;
+            if (snapshot) {
+                const visNodes = new vis.DataSet(snapshot.nodes);
+                const activeNodeId = snapshot.active_node_id;
+                if (visNodes.get(activeNodeId)) {
+                    visNodes.update({ id: activeNodeId, color: { background: 'var(--primary-color)', border: 'white' } });
+                }
+                network.setData({ nodes: visNodes, edges: new vis.DataSet(snapshot.edges) });
+            }
+
+            // هایلایت کردن مرحله فعلی در لیست
+            Array.from(stepsList.children).forEach((li, i) => {
+                li.classList.toggle('active', i == li.dataset.index);
+            });
+            const activeLi = stepsList.querySelector(`[data-index='${index}']`);
+            if(activeLi) activeLi.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const submitBtn = document.getElementById('submit-btn');
+            submitBtn.disabled = true; submitBtn.innerHTML = 'در حال تحلیل...';
+
+            try {
+                const response = await fetch('/api/build_tree', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: form['text-input'].value })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    steps = result.steps;
+                    stepsList.innerHTML = '';
+                    steps.forEach((step, index) => {
+                        const li = document.createElement('div');
+                        li.className = 'step-item';
+                        if(step.is_decision) li.classList.add('is-decision');
+                        li.dataset.index = index;
+                        li.innerHTML = `<div class="title">${step.title}</div><div class="description">${step.description}</div>`;
+                        li.addEventListener('click', () => renderStep(index));
+                        stepsList.appendChild(li);
+                    });
+                    inputOverlay.style.display = 'none';
+                    renderStep(0);
+                } else { alert(`خطا: ${result.error}`); }
+            } catch (err) { alert(`خطای شبکه: ${err.message}`); }
+            finally { submitBtn.disabled = false; submitBtn.innerHTML = 'شروع تحلیل'; }
+        });
+        
+        // Assign state elements after DOM is loaded
+        Object.assign(stateElements, {
+            phase: document.getElementById('state-phase'), remainder: document.getElementById('state-remainder'),
+            activeNode: document.getElementById('state-active-node'), activeEdge: document.getElementById('state-active-edge'),
+            activeLength: document.getElementById('state-active-length'),
+        });
+
+        initializeNetwork();
+    });
+    </script>
+</body>
+</html>
