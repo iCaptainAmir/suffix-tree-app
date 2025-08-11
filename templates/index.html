@@ -37,9 +37,48 @@
 
         /* صفحه ورودی اولیه */
         #input-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(18, 18, 18, 0.98); backdrop-filter: blur(5px); z-index: 100; display: flex; justify-content: center; align-items: center; transition: opacity 0.5s; }
+        /* ================= Style for Back to Main Site Button ================= */
+        #back-to-main-site-btn {
+            position: fixed; /* شناور و ثابت ماندن دکمه */
+            top: 20px;
+            left: 20px;
+            z-index: 1000; /* اطمینان از اینکه روی همه عناصر باشد */
+            
+            background-color: rgba(255, 255, 255, 0.9);
+            color: #1a1a2e; /* رنگ متن تیره برای خوانایی */
+            
+            display: flex;
+            align-items: center;
+            padding: 8px 15px;
+            border-radius: 30px;
+            
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 14px;
+            
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+            transition: all 0.3s ease;
+        }
+
+        #back-to-main-site-btn svg {
+            margin-left: 8px; /* فاصله آیکون از متن */
+        }
+
+        #back-to-main-site-btn:hover {
+            transform: translateY(-2px); /* کمی بالا رفتن هنگام هاور */
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+            background-color: white;
+        }
+        /* =================================================================== */
     </style>
 </head>
 <body>
+    <a href="https://algorithm.yawar.ir/developer/shoaibi" id="back-to-main-site-btn" title="بازگشت به سایت اصلی">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="24" height="24">
+        <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8h5z"/>
+    </svg>
+    <span>بازگشت</span>
+</a>
     <div class="simulator-layout">
         <div class="control-panel">
             <h2>مراحل الگوریتم</h2>
